@@ -19,6 +19,7 @@
 - **切点附近可精确逐帧找画面**：`frame_grid.py locate` 从秒级时间码找到最近解码帧；PNG 网格直接标出 `CELL 1` 等格号，JSON 记录每格的真实帧号和 PTS，可进一步导出单帧并验证源片、PNG 与映射收据。
 - **已审 SRT 可封装成可开关的 MP4 字幕轨**：`soft_subtitles.py` 复制原视频/音频流，加入 `mov_text` 字幕，核对字幕往返、音视频流哈希与完整解码，并生成可现场验证的收据；适合支持软字幕的播放器交付。
 - **长视频章节可封装进 MP4**：`chapter_mux.py` 读取已审 `chapter_markers.py` JSON，在不重编码音视频的情况下写入可跳转章节，核对每章时间/标题、音视频流哈希与完整解码，并生成可现场验证的收据。
+- **教程成片可配图文伴读草稿**：`tutorial_companion.py` 读取已审章节、最终视频和时间码转写，逐章截取画面并列出说明与原话；可指定更合适的截图时间，收据核对源片、截图和 Markdown。
 - **网页视频可使用独立章节轨**：`chapter_markers.py` 同时导出 `chapters.vtt`，保留毫秒时间码、中文标题及无重叠章节区间，可作为 HTML 视频的 `kind="chapters"` 文本轨。
 - **公开分享前可清除 MP4 容器标签**：`metadata_scrub.py` 无损复制已审视频/可选音频，移除位置、拍摄时间等非结构性标签、章节及额外轨，再核对流哈希、时长、完整解码与现场文件收据。
 - **开始媒体工作前先证明本机能跑**：`runtime_preflight.py` 按 `media_io / core_edit / podcast_audiogram / ping_pong_loop / multicam_switch / video_enhancement / storyboard_animatic / audio_cue_mix / generation_chain_handoff / captions / qa / edge_black_trim / hdr_sdr / stabilization / interlace / remotion` profile 检查命令版本、编码器和 FFmpeg filters；明确区分 missing 与 unknown，并让环境或报告漂移在 manifest 中失效。
@@ -6057,6 +6058,24 @@ python3 scripts/photo_montage.py verify verify/photo_montage.json
 收据绑定所有照片的**顺序和字节**、音乐、参数、成片字节；`verify` 重新核对编码、画幅、帧率、精确帧数、时长、音轨覆盖和完整解码。状态 `ready_for_human_review` 仍需正常速度看听全片；使用闪白转场时，再运行 `flash_safety_qa.py` 检查闪烁风险。脚本不会在最终照片上自动加字幕，也不会自动判断人脸或画面边缘是否被裁掉。
 
 验证：真实 FFmpeg 三色照片与配乐的定向测试覆盖普通/闪白叠化、实际播放顺序、36 帧和 1.5 秒时间线、音轨、收据/素材漂移、无效参数与输入覆盖；`runtime_preflight` 测试覆盖滤镜缺失阻断。定向 **29 passed**，全套 **1433 passed in 51.23s**；实际运行预检为 `ready`（17 项能力、0 阻断），`compileall`、CLI help、Skill Creator 校验及 `git diff --check` 均通过。尚未用真实旅行照片和客户配乐做人工观感复核。
+
+## 自动化更新：2026-10-19（教程视频图文伴读草稿）
+
+本次联网查看了 GitHub [`driegert/vedit`](https://github.com/driegert/vedit) 的教学视频 companion guide 工作流，以及 [`notque/vexjoy-agent` 的视频编辑技能](https://github.com/notque/vexjoy-agent/blob/main/skills/content/video-editing/SKILL.md) 对素材、结构与确定性渲染的分层。项目已有章节、关键帧、转写索引，但缺少按**已审章节**从最终成片取图并整理成独立伴读文稿的入口。
+
+新增 [`scripts/tutorial_companion.py`](scripts/tutorial_companion.py)：读取最终视频、`chapter_markers.py` 的 `chapters.json` 和带 `segments[]` 的时间码转写，生成 `companion.md`、每章一张 PNG 截图及 `receipt.json`。章节说明来自已审 JSON，逐章列出最多 6 段原话并标明遗漏数；脚本不编写操作步骤或推断截图内容。默认取章节中点，可用 `--at 章节ID=秒数` 为过场、黑屏等情况选择章内更合适的画面。限制为 1–24 章；源片、章节、转写、截图、文稿和收据均会校验字节。
+
+```bash
+python3 scripts/tutorial_companion.py build output/master.mp4 \
+  output/chapters/chapters.json work/transcript.json \
+  --title "软件操作教程" --output output/companion \
+  --at ch01=12.5
+python3 scripts/tutorial_companion.py verify output/companion/receipt.json
+```
+
+`verify` 返回 `ready_for_human_review` 后，逐章对照原片确认截图展示正确步骤、章节说明准确，并检查转写漏句；有修改时重建草稿并重新核验。输出目录需预先不存在，避免覆盖既有文稿。Markdown 和图片可继续编辑成正式指南，但编辑后的版本不再匹配本次收据。
+
+验证：真实 FFmpeg 红/蓝双章节样片的定向测试 **4 passed**，覆盖指定截图时间的实际像素、章节与原话映射、非法时间及输出保护、收据/文稿/转写漂移和文本转义；全套测试 **1437 passed in 63.37s**。`compileall`、CLI help、Skill Creator quick validation 和 `git diff --check` 通过。尚未用真实客户教程检查截图选择和图文说明的实用性。
 
 ## License
 

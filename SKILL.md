@@ -181,6 +181,7 @@ metadata: { "openclaw": { "emoji": "🎬", "os": ["darwin", "linux", "win32"], "
 | `transcript_review.py` | transcript → 文本或本地同步媒体 HTML 校稿 → reviewed transcript | `export` / `html --video --max-cps` / `apply --review --output` |
 | `transcript_lookup.py` | 只读原话检索或时间窗口读取，返回有界 JSON、源段 ID/时间码与 transcript SHA-256 | `<transcript.json> search <phrase> --limit` / `<transcript.json> span --start --end` |
 | `visual_transcript_index.py` | 现有关键帧与附近转写段配对，生成可核验的 JSON/Markdown 索引 | `build <keyframes.json> <transcript.json> --output --markdown` / `verify <index.json>` |
+| `tutorial_companion.py` | 已审教程章节 + 最终视频 + 时间码转写 → 每章截图与原话的 Markdown 伴读草稿、源绑定收据 | `build <video> <chapters.json> <transcript.json> --title --output [--at ch01=秒]` / `verify <bundle>/receipt.json` |
 | `semantic_transcript_review.py` | transcript → 前后文审校包 / 最小补丁审计 / 人工 choices / reviewed transcript | `prepare` / `audit --strict` / `apply --choices` |
 | `_internal_text_guard.py` | 拦截内部 token 进画面 | 内部模块，render_final 自动调 |
 | `content_guard.py` | 平台雷区 lint | `--script` `--title` `--caption` `--strict` |
@@ -933,6 +934,8 @@ python3 scripts/visual_transcript_index.py verify work/visual_transcript_index.j
 ```
 
 索引每帧最多展示 8 段原话，并标明截断；`--radius` 可设 0.1–30 秒，`--max-segments` 可设 1–12。画面是抽样帧，原话是附近时间窗口，不能据此断言画面中出现了某件事，也不能代替原片完整播放。源视频、关键帧元数据、图片、转写或 Markdown 改动后需重新构建索引。
+
+教程成片需要图文伴读稿时，先人工核对 `chapter_markers.py` 导出的章节标题、边界和说明，再运行 `tutorial_companion.py build output/master.mp4 output/chapters/chapters.json work/transcript.json --title "教程标题" --output output/companion`。每章默认在中点截取一张图；若中点为过场，用 `--at ch01=12.5` 指定该章内更合适的时间。`verify output/companion/receipt.json` 检查源片、章节、转写、截图和 Markdown 字节；生成状态只表示草稿已建立。逐章看图、听原片，确认截图确实展示该步骤、说明没有超出证据后再对外交付。伴读稿最多 24 章、每章列出 6 段原话，超出会标明遗漏数。
 
 **AI Agent 综合分析要点**：
 - 将关键帧时序图与转录文本对照，标注每个时间段的「说了什么 + 画面是什么」
